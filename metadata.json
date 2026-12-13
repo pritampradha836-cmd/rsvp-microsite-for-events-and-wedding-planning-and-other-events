@@ -1,0 +1,6 @@
+{
+  "name": "Clara & Julian — Event RSVP Microsite",
+  "description": "An editorial event RSVP microsite featuring a live countdown, day-of schedule timeline, venue dossier, guest RSVP form with party size and dietary preferences, and a real-time host summary.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,292 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened global primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedHost() {
+      return isVerifiedUser()
+        && request.auth.token.email.lower() == 'pritampradhan936@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedHost()
+        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidDietaryList(items) {
+      return items is list
+        && items.size() <= 8
+        && items.hasOnly([
+          'vegetarian',
+          'vegan',
+          'gluten_free',
+          'dairy_free',
+          'nut_free',
+          'halal',
+          'kosher',
+          'shellfish_free'
+        ]);
+    }
+
+    function isValidAdditionalGuests(guests, partySize, attendance) {
+      return guests is list
+        && guests.size() <= 5
+        && (attendance == 'declined' ? guests.size() == 0 : guests.size() <= partySize - 1)
+        && (guests.size() == 0 || (guests[0] is string && guests[0].size() <= 80))
+        && (guests.size() <= 1 || (guests[1] is string && guests[1].size() <= 80))
+        && (guests.size() <= 2 || (guests[2] is string && guests[2].size() <= 80))
+        && (guests.size() <= 3 || (guests[3] is string && guests[3].size() <= 80))
+        && (guests.size() <= 4 || (guests[4] is string && guests[4].size() <= 80));
+    }
+
+    // Validation Blueprint for Rsvp (matches firebase-blueprint.json verbatim)
+    function isValidRsvp(data) {
+      return data.keys().hasAll([
+          'guestName',
+          'guestEmail',
+          'attendance',
+          'partySize',
+          'additionalGuests',
+          'mealChoice',
+          'dietaryPreferences',
+          'allergyNotes',
+          'songRequest',
+          'message',
+          'tableAssignment',
+          'submittedByUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'guestName',
+          'guestEmail',
+          'attendance',
+          'partySize',
+          'additionalGuests',
+          'mealChoice',
+          'dietaryPreferences',
+          'allergyNotes',
+          'songRequest',
+          'message',
+          'tableAssignment',
+          'submittedByUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.guestName is string
+        && data.guestName.size() >= 2
+        && data.guestName.size() <= 100
+        && data.guestEmail is string
+        && data.guestEmail.size() >= 5
+        && data.guestEmail.size() <= 160
+        && data.guestEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.attendance is string
+        && data.attendance in ['attending', 'declined']
+        && data.partySize is int
+        && (data.attendance == 'attending'
+          ? (data.partySize >= 1 && data.partySize <= 6)
+          : data.partySize == 0)
+        && isValidAdditionalGuests(data.additionalGuests, data.partySize, data.attendance)
+        && data.mealChoice is string
+        && data.mealChoice in ['sea_bass', 'mushroom_risotto', 'heirloom_tart', 'no_preference', 'none']
+        && isValidDietaryList(data.dietaryPreferences)
+        && data.allergyNotes is string
+        && data.allergyNotes.size() <= 400
+        && data.songRequest is string
+        && data.songRequest.size() <= 120
+        && data.message is string
+        && data.message.size() <= 500
+        && data.tableAssignment is string
+        && data.tableAssignment.size() <= 40
+        && isValidId(data.submittedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint for EventSettings (matches firebase-blueprint.json verbatim)
+    function isValidEventSettings(data) {
+      return data.keys().hasAll([
+          'eventType',
+          'title',
+          'subtitle',
+          'dateIso',
+          'venueName',
+          'venueAddress',
+          'dressCode',
+          'rsvpDeadline',
+          'capacity',
+          'updatedByUid',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'eventType',
+          'title',
+          'subtitle',
+          'dateIso',
+          'venueName',
+          'venueAddress',
+          'dressCode',
+          'rsvpDeadline',
+          'capacity',
+          'updatedByUid',
+          'updatedAt'
+        ])
+        && data.eventType is string
+        && data.eventType in ['wedding', 'milestone', 'meetup']
+        && data.title is string
+        && data.title.size() >= 2
+        && data.title.size() <= 100
+        && data.subtitle is string
+        && data.subtitle.size() <= 180
+        && data.dateIso is string
+        && data.dateIso.size() >= 10
+        && data.dateIso.size() <= 40
+        && data.venueName is string
+        && data.venueName.size() >= 2
+        && data.venueName.size() <= 120
+        && data.venueAddress is string
+        && data.venueAddress.size() >= 5
+        && data.venueAddress.size() <= 200
+        && data.dressCode is string
+        && data.dressCode.size() <= 100
+        && data.rsvpDeadline is string
+        && data.rsvpDeadline.size() <= 60
+        && data.capacity is int
+        && data.capacity >= 10
+        && data.capacity <= 2000
+        && isValidId(data.updatedByUid)
+        && data.updatedByUid == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection 1: /rsvps/{rsvpId} (Contains PII — strict owner/host isolation)
+    match /rsvps/{rsvpId} {
+      allow get: if isVerifiedUser()
+        && isValidId(rsvpId)
+        && (existing().submittedByUid == request.auth.uid || isAdmin());
+
+      allow list: if isVerifiedUser()
+        && (existing().submittedByUid == request.auth.uid || isAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(rsvpId)
+        && isValidRsvp(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().submittedByUid == request.auth.uid && incoming().tableAssignment == '')
+          || isAdmin()
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(rsvpId)
+        && isValidRsvp(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().submittedByUid == existing().submittedByUid
+        && (
+          // Tier 1: Host Admin can update all mutable fields including tableAssignment
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'guestName',
+            'guestEmail',
+            'attendance',
+            'partySize',
+            'additionalGuests',
+            'mealChoice',
+            'dietaryPreferences',
+            'allergyNotes',
+            'songRequest',
+            'message',
+            'tableAssignment',
+            'updatedAt'
+          ]))
+          ||
+          // Tier 2: Guest Owner can update their own RSVP details, never tableAssignment
+          (existing().submittedByUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+            'guestName',
+            'guestEmail',
+            'attendance',
+            'partySize',
+            'additionalGuests',
+            'mealChoice',
+            'dietaryPreferences',
+            'allergyNotes',
+            'songRequest',
+            'message',
+            'updatedAt'
+          ]))
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(rsvpId)
+        && (existing().submittedByUid == request.auth.uid || isAdmin());
+    }
+
+    // Collection 2: /event_settings/{eventId} (Public non-PII event metadata, Host-only writes)
+    match /event_settings/{eventId} {
+      allow get: if isValidId(eventId);
+      allow list: if false;
+
+      allow create: if isAdmin()
+        && isValidId(eventId)
+        && isValidEventSettings(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(eventId)
+        && isValidEventSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'eventType',
+          'title',
+          'subtitle',
+          'dateIso',
+          'venueName',
+          'venueAddress',
+          'dressCode',
+          'rsvpDeadline',
+          'capacity',
+          'updatedByUid',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // Collection 3: /admins/{uid} (Trusted read-only host admin records; no client self-assignment)
+    match /admins/{uid} {
+      allow get: if isVerifiedUser()
+        && isValidId(uid)
+        && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+  }
+}

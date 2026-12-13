@@ -1,0 +1,213 @@
+{
+  "entities": {
+    "Rsvp": {
+      "title": "Guest RSVP",
+      "description": "A guest response for the event including attendance status, party size, meal choice, and dietary preferences.",
+      "type": "object",
+      "properties": {
+        "guestName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Full name of the primary responding guest."
+        },
+        "guestEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+          "description": "Contact email address of the responding guest."
+        },
+        "attendance": {
+          "type": "string",
+          "enum": ["attending", "declined"],
+          "description": "Whether the guest party is attending or declining."
+        },
+        "partySize": {
+          "type": "integer",
+          "description": "Total number of guests in this party (1-6 when attending, 0 when declined)."
+        },
+        "additionalGuests": {
+          "type": "array",
+          "description": "Names of additional guests in the party (up to 5 strings)."
+        },
+        "mealChoice": {
+          "type": "string",
+          "enum": ["sea_bass", "mushroom_risotto", "heirloom_tart", "no_preference", "none"],
+          "description": "Primary entrée preference for catering planning."
+        },
+        "dietaryPreferences": {
+          "type": "array",
+          "description": "Allowlisted dietary restriction identifiers (up to 8)."
+        },
+        "allergyNotes": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Specific food allergies or accessibility notes for the host and catering team."
+        },
+        "songRequest": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional song request for the reception."
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional personal note to the hosts."
+        },
+        "tableAssignment": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional seating or table assignment managed exclusively by the host."
+        },
+        "submittedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user who submitted this RSVP."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the RSVP was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the RSVP was last updated."
+        }
+      },
+      "required": [
+        "guestName",
+        "guestEmail",
+        "attendance",
+        "partySize",
+        "additionalGuests",
+        "mealChoice",
+        "dietaryPreferences",
+        "allergyNotes",
+        "songRequest",
+        "message",
+        "tableAssignment",
+        "submittedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EventSettings": {
+      "title": "Event Settings",
+      "description": "Non-PII public configuration for the event microsite managed by the host.",
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "type": "string",
+          "enum": ["wedding", "milestone", "meetup"],
+          "description": "Category of the event."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Display title of the event."
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 180,
+          "description": "Concise event invitation line."
+        },
+        "dateIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40,
+          "description": "ISO 8601 date and start time of the event."
+        },
+        "venueName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Name of the venue."
+        },
+        "venueAddress": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 200,
+          "description": "Street address of the venue."
+        },
+        "dressCode": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Attire guidance for guests."
+        },
+        "rsvpDeadline": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Human-readable RSVP deadline date."
+        },
+        "capacity": {
+          "type": "integer",
+          "description": "Maximum guest headcount capacity (10 to 2000)."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the host who updated the settings."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when settings were updated."
+        }
+      },
+      "required": [
+        "eventType",
+        "title",
+        "subtitle",
+        "dateIso",
+        "venueName",
+        "venueAddress",
+        "dressCode",
+        "rsvpDeadline",
+        "capacity",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "Admin Record",
+      "description": "Trusted host administrator marker document.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Host administrator email."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["host"],
+          "description": "Assigned administrative role."
+        }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/rsvps/{rsvpId}": {
+      "schema": { "$ref": "#/entities/Rsvp" },
+      "description": "Guest RSVP records containing PII; readable and writable only by the submitting guest or event host."
+    },
+    "/event_settings/{eventId}": {
+      "schema": { "$ref": "#/entities/EventSettings" },
+      "description": "Public non-PII event configuration managed exclusively by the event host."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Read-only trusted host admin allowlist."
+    }
+  }
+}
